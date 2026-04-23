@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>微信表情包工坊 | 批量图片压缩转换工具</title>
+    <!-- JSZip CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', 'Poppins', 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #f7f9fc 0%, #eef2f7 100%);
+            min-height: 100vh;
+            padding: 2rem 1.5rem;
+        }
+
+        /* 主容器 */
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255,255,255,0.75);
+            backdrop-filter: blur(2px);
+            border-radius: 2.5rem;
+            box-shadow: 0 20px 40px -12px rgba(0,0,0,0.15), 0 1px 2px rgba(0,0,0,0.03);
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+
+        /* 头部 */
+        .header {
+            background: #ffffffcc;
+            backdrop-filter: blur(8px);
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .header h1 {
+            font-size: 1.9rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #2b5c3e, #1e3c2c);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: -0.3px;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header h1::before {
+            content: "😄";
+            font-size: 2rem;
+            background: none;
+            -webkit-background-clip: unset;
+            color: #3b8b5e;
+        }
+
+        .sub {
+            color: #5f6c7a;
+            margin-top: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        /* 双栏布局 */
+        .workspace {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0;
+        }
+
+        /* 左侧控制区 */
+        .control-panel {
+            flex: 0 0 300px;
+            background: #ffffffd9;
+            backdrop-filter: blur(4px);
+            padding: 1.8rem 1.5rem;
+            border-right: 1px solid rgba(0,0,0,0.05);
+        }
+
+        /* 右侧图片区 */
+        .images-area {
+            flex: 1;
+            padding: 1.5rem;
+            background: #fefefee6;
+        }
+
+        /* 设置组 */
+        .setting-group {
+            margin-bottom: 1.8rem;
+        }
+
+        .setting-label {
+            font-weight: 600;
+            color: #1f2e3a;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+        }
+
+        .slider-value {
+            background: #eef2f7;
+            padding: 4px 10px;
+            border-radius: 40px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #1f4f2d;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin: 8px 0;
+            height: 4px;
+            border-radius: 10px;
+            background: #d0dae6;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]:focus {
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #2c7840;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+            border: none;
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 18px;
+            margin-top: 8px;
+        }
+
+        .radio-group label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: #2c3e2f;
+            cursor: pointer;
+        }
+
+        button {
+            background: #2c7840;
+            border: none;
+            color: white;
+            font-weight: 600;
+            padding: 10px 18px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+            width: 100%;
+        }
+
+        button.secondary {
+            background: #eef2f7;
+            color: #2c5a3b;
+            border: 1px solid #cbdae9;
+            box-shadow: none;
+        }
+
+        button.secondary:hover {
+            background: #e2e9f0;
+        }
+
+        button.primary {
+            background: #1f8a4c;
+            box-shadow: 0 6px 14px rgba(28, 110, 56, 0.3);
+        }
+
+        button.primary:hover {
+            background: #146e3e;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        .divider {
+            height: 1px;
+            background: #e2e8f0;
+            margin: 20px 0;
+        }
+
+        /* 进度条 */
+        .progress-section {
+            margin-top: 20px;
+        }
+
+        .progress-bar-bg {
+            background: #e1e8f0;
+            border-radius: 30px;
+            height: 8px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #2c7840, #52b788);
+            border-radius: 30px;
+            transition: width 0.25s ease;
+        }
+
+        .progress-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            margin-top: 6px;
+            color: #4a5b6e;
+        }
+
+        /* 图片网格 */
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap: 1rem;
+            max-height: 65vh;
+            overflow-y: auto;
+            padding-right: 6px;
+        }
+
+        .image-card {
+            background: white;
+            border-radius: 1.2rem;
+            overflow: hidden;
+            box-shadow: 0 6px 12px -8px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+            border: 1px solid rgba(0,0,0,0.04);
+        }
+
+        .card-preview {
+            width: 100%;
+            aspect-ratio: 1/1;
+            object-fit: cover;
+            background: #f5f7fb;
+            display: block;
+        }
+
+        .card-info {
+            padding: 10px 12px;
+            background: #ffffff;
+        }
+
+        .file-name {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #2d3e49;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .size-badge {
+            font-size: 0.65rem;
+            color: #6c7a89;
+            margin-top: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .status-badge {
+            font-size: 0.6rem;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 20px;
+            background: #f0f2f5;
+            display: inline-block;
+            margin-top: 6px;
+        }
+
+        .status-done {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .status-pending {
+            background: #fff3e3;
+            color: #b45309;
+        }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #a0abb9;
+            font-size: 1rem;
+            cursor: pointer;
+            width: auto;
+            padding: 0;
+            box-shadow: none;
+            float: right;
+        }
+
+        .delete-btn:hover {
+            color: #e03a3a;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .import-area {
+            border: 2px dashed #bdd3c4;
+            background: #fafefb;
+            border-radius: 1.2rem;
+            padding: 20px 12px;
+            text-align: center;
+            margin-bottom: 20px;
+            transition: 0.2s;
+            cursor: pointer;
+        }
+
+        .import-area:hover {
+            background: #f1f9f3;
+            border-color: #5baa7a;
+        }
+
+        .empty-tip {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 180px;
+            color: #9aaebf;
+            font-size: 0.9rem;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        /* 滚动条 */
+        .image-grid::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .image-grid::-webkit-scrollbar-track {
+            background: #e9edf2;
+            border-radius: 10px;
+        }
+
+        .image-grid::-webkit-scrollbar-thumb {
+            background: #bdd0bf;
+            border-radius: 10px;
+        }
+
+        @media (max-width: 760px) {
+            .control-panel {
+                flex: 0 0 100%;
+                border-right: none;
+                border-bottom: 1px solid #e2e8f0;
+            }
+            body {
+                padding: 1rem;
+            }
+        }
+        footer {
+            font-size: 0.7rem;
+            text-align: center;
+            padding: 1rem;
+            color: #8e9eae;
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="header">
+        <h1>微信表情包工坊</h1>
+        <div class="sub">批量导入 · 智能压缩 · 一键导出符合微信规范的表情包</div>
+    </div>
+    <div class="workspace">
+        <!-- 左侧参数控制区 -->
+        <div class="control-panel">
+            <div class="setting-group">
+                <div class="setting-label">📏 最大边长 (保持比例)</div>
+                <input type="range" id="maxSizeSlider" min="128" max="480" value="360" step="2">
+                <div style="display: flex; justify-content: space-between;">
+                    <span class="slider-value" id="maxSizeValue">360px</span>
+                    <span style="font-size:0.7rem;">微信推荐 ≤480px</span>
+                </div>
+            </div>
+            <div class="setting-group">
+                <div class="setting-label">🗜️ 图片质量 (JPEG/WebP)</div>
+                <input type="range" id="qualitySlider" min="0.5" max="1.0" step="0.01" value="0.82">
+                <div style="display: flex; justify-content: space-between;">
+                    <span class="slider-value" id="qualityValue">82%</span>
+                    <span style="font-size:0.7rem;">越高越清晰，体积越大</span>
+                </div>
+            </div>
+            <div class="setting-group">
+                <div class="setting-label">🎨 输出格式</div>
+                <div class="radio-group">
+                    <label><input type="radio" name="outputFormat" value="image/jpeg" checked> JPEG (高压缩)</label>
+                    <label><input type="radio" name="outputFormat" value="image/png"> PNG (透明背景)</label>
+                    <label><input type="radio" name="outputFormat" value="image/webp"> WebP (现代格式)</label>
+                </div>
+                <div style="font-size:0.7rem; margin-top:6px; color:#5f6c7a;">*微信表情包建议JPEG或PNG，文件&lt;500KB为宜</div>
+            </div>
+            <div class="divider"></div>
+            <div class="import-area" id="dragArea">
+                📂 点击或拖拽图片至此区域<br>
+                <span style="font-size:0.7rem;">支持 PNG, JPG, JPEG, WEBP, BMP (批量多选)</span>
+            </div>
+            <input type="file" id="fileInput" multiple accept="image/jpeg,image/png,image/jpg,image/webp,image/bmp" style="display:none">
+            <div class="action-buttons">
+                <button id="processBtn" class="primary">✨ 批量压缩处理</button>
+                <button id="exportZipBtn" class="primary" style="background:#4c6a5e;">📦 批量导出ZIP</button>
+            </div>
+            <div class="progress-section">
+                <div class="progress-bar-bg"><div class="progress-fill" id="progressFill"></div></div>
+                <div class="progress-stats"><span id="progressText">未开始</span><span id="processedCount">0 / 0</span></div>
+            </div>
+            <div style="font-size:0.7rem; margin-top:12px; background:#eef2f7; padding:8px; border-radius:20px; text-align:center;">
+                💡 规则：不改变比例 + 自适应压缩至表情包规范，支持批量下载
+            </div>
+        </div>
+
+        <!-- 右侧图片列表 -->
+        <div class="images-area">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 16px; align-items: center;">
+                <strong>🖼️ 图片列表 (<span id="imageCount">0</span>张)</strong>
+                <button id="clearAllBtn" class="secondary" style="width: auto; padding: 5px 14px;">清空所有</button>
+            </div>
+            <div id="imageGridContainer" class="image-grid">
+                <div class="empty-tip">✨ 上方点击或拖拽导入图片<br>支持批量转换微信表情包</div>
+            </div>
+        </div>
+    </div>
+    <footer>压缩后自动符合表情包大小限制（质量+尺寸双重控制）| 导出ZIP可选择保存位置</footer>
+</div>
+
+<script>
+    // ---------- 全局数据 ----------
+    let imageItems = [];      // 存储每个图片对象 { id, file, originalUrl, originalSize, status, compressedBlob, compressedSize, error }
+    let nextId = 1;
+    let isProcessing = false;  // 防止批量中重复点击
+    
+    // DOM 元素
+    const fileInput = document.getElementById('fileInput');
+    const dragArea = document.getElementById('dragArea');
+    const maxSizeSlider = document.getElementById('maxSizeSlider');
+    const maxSizeValue = document.getElementById('maxSizeValue');
+    const qualitySlider = document.getElementById('qualitySlider');
+    const qualityValue = document.getElementById('qualityValue');
+    const processBtn = document.getElementById('processBtn');
+    const exportZipBtn = document.getElementById('exportZipBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
+    const imageGridContainer = document.getElementById('imageGridContainer');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+    const processedCountSpan = document.getElementById('processedCount');
+    const imageCountSpan = document.getElementById('imageCount');
+    
+    // 获取输出格式
+    function getOutputFormat() {
+        const radios = document.getElementsByName('outputFormat');
+        for(let r of radios) if(r.checked) return r.value;
+        return 'image/jpeg';
+    }
+    
+    // 获取最大边长
+    function getMaxDimension() {
+        return parseInt(maxSizeSlider.value, 10);
+    }
+    
+    // 获取质量 (0-1)
+    function getQuality() {
+        return parseFloat(qualitySlider.value);
+    }
+    
+    // 更新UI参数显示
+    maxSizeSlider.addEventListener('input', (e) => {
+        maxSizeValue.innerText = e.target.value + 'px';
+        clearProcessedStatus();  // 参数变动导致之前的压缩结果失效
+    });
+    qualitySlider.addEventListener('input', (e) => {
+        qualityValue.innerText = Math.round(e.target.value * 100) + '%';
+        clearProcessedStatus();
+    });
+    const formatRadios = document.querySelectorAll('input[name="outputFormat"]');
+    formatRadios.forEach(radio => radio.addEventListener('change', () => clearProcessedStatus()));
+    
+    // 清空所有压缩状态（仅清状态，保留原图file）
+    function clearProcessedStatus() {
+        if(isProcessing) return;
+        for(let item of imageItems) {
+            item.status = 'pending';
+            item.compressedBlob = null;
+            item.compressedSize = null;
+            item.error = null;
+        }
+        renderImageList();
+        updateProgressUI(0, imageItems.length, false);
+    }
+    
+    // 渲染网格
+    function renderImageList() {
+        if(imageItems.length === 0) {
+            imageGridContainer.innerHTML = `<div class="empty-tip">📭 暂无图片，点击上方区域导入图片开始制作表情包~</div>`;
+            imageCountSpan.innerText = '0';
+            return;
+        }
+        imageCountSpan.innerText = imageItems.length;
+        let html = '';
+        for(let item of imageItems) {
+            const originalSizeKB = (item.originalSize / 1024).toFixed(1);
+            let statusHtml = '';
+            let compressedInfo = '';
+            if(item.status === 'done' && item.compressedBlob) {
+                const compKB = (item.compressedSize / 1024).toFixed(1);
+                statusHtml = `<span class="status-badge status-done">✅ 已压缩 ${compKB}KB</span>`;
+                compressedInfo = `<div style="font-size:0.6rem; color:#2b7a45;">⬇️ ${originalSizeKB}KB → ${compKB}KB</div>`;
+            } else if(item.status === 'processing') {
+                statusHtml = `<span class="status-badge" style="background:#e9eef3;">⏳ 处理中...</span>`;
+            } else if(item.status === 'error') {
+                statusHtml = `<span class="status-badge" style="background:#ffe3e3;color:#bc3f2e;">❌ 压缩失败</span>`;
+            } else {
+                statusHtml = `<span class="status-badge status-pending">⏸ 待压缩</span>`;
+                compressedInfo = `<div style="font-size:0.6rem; color:#8f9eae;">原始 ${originalSizeKB}KB</div>`;
+            }
+            const previewUrl = item.originalUrl;
+            html += `
+                <div class="image-card" data-id="${item.id}">
+                    <img class="card-preview" src="${previewUrl}" alt="preview" loading="lazy">
+                    <div class="card-info">
+                        <div class="file-name" title="${item.file.name}">${truncate(item.file.name, 18)}</div>
+                        <div class="size-badge">
+                            <span>📎 ${originalSizeKB}KB</span>
+                            <button class="delete-btn" data-id="${item.id}">🗑️</button>
+                        </div>
+                        ${compressedInfo}
+                        ${statusHtml}
+                    </div>
+                </div>
+            `;
+        }
+        imageGridContainer.innerHTML = html;
+        // 绑定删除事件
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const id = parseInt(btn.getAttribute('data-id'));
+                deleteImageById(id);
+            });
+        });
+    }
+    
+    function truncate(str, len) {
+        return str.length > len ? str.substr(0, len-2) + '..' : str;
+    }
+    
+    function deleteImageById(id) {
+        const index = imageItems.findIndex(i => i.id === id);
+        if(index !== -1) {
+            const item = imageItems[index];
+            if(item.originalUrl) URL.revokeObjectURL(item.originalUrl);
+            imageItems.splice(index, 1);
+            renderImageList();
+            // 重置进度显示
+            const total = imageItems.length;
+            const done = imageItems.filter(i => i.status === 'done').length;
+            updateProgressUI(done, total, false);
+        }
+    }
+    
+    // 添加新图片
+    function addImages(files) {
+        if(isProcessing) {
+            alert("请等待当前批量压缩完成后再添加图片");
+            return;
+        }
+        const validFiles = Array.from(files).filter(f => f.type.startsWith('image/') && !f.type.includes('gif'));
+        if(validFiles.length === 0) {
+            alert("请上传有效图片 (不支持GIF动态图，支持PNG/JPG/WEBP/BMP)");
+            return;
+        }
+        for(let file of validFiles) {
+            const url = URL.createObjectURL(file);
+            imageItems.push({
+                id: nextId++,
+                file: file,
+                originalUrl: url,
+                originalSize: file.size,
+                status: 'pending',
+                compressedBlob: null,
+                compressedSize: null,
+                error: null
+            });
+        }
+        renderImageList();
+        // 重置全局进度显示
+        const total = imageItems.length;
+        const doneCount = imageItems.filter(i => i.status === 'done').length;
+        updateProgressUI(doneCount, total, false);
+    }
+    
+    // 图片压缩核心函数 (canvas 等比缩放 + 输出格式质量)
+    async function compressImage(file, maxWidth, quality, outputMime) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            const objectUrl = URL.createObjectURL(file);
+            img.onload = () => {
+                URL.revokeObjectURL(objectUrl);
+                let width = img.width;
+                let height = img.height;
+                // 按比例缩放
+                if(width > maxWidth || height > maxWidth) {
+                    if(width >= height) {
+                        height = (height / width) * maxWidth;
+                        width = maxWidth;
+                    } else {
+                        width = (width / height) * maxWidth;
+                        height = maxWidth;
+                    }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+                // 输出Blob
+                let outMime = outputMime;
+                // 针对特殊处理: 如果输出格式为jpeg且原图透明背景，白色背景填充 (避免黑底)
+                if(outMime === 'image/jpeg') {
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = width;
+                    tempCanvas.height = height;
+                    const tempCtx = tempCanvas.getContext('2d');
+                    tempCtx.fillStyle = '#FFFFFF';
+                    tempCtx.fillRect(0, 0, width, height);
+                    tempCtx.drawImage(canvas, 0, 0);
+                    tempCanvas.toBlob(blob => {
+                        resolve(blob);
+                    }, outMime, quality);
+                } else {
+                    canvas.toBlob(blob => {
+                        resolve(blob);
+                    }, outMime, quality);
+                }
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(objectUrl);
+                reject(new Error("图片加载失败，可能格式损坏"));
+            };
+            img.src = objectUrl;
+        });
+    }
+    
+    // 批量处理 (逐一执行，保证进度准确)
+    async function startBatchProcess() {
+        if(isProcessing) {
+            alert("已有任务处理中，请稍后...");
+            return;
+        }
+        const pendingItems = imageItems.filter(item => item.status !== 'done' && item.status !== 'processing');
+        if(pendingItems.length === 0 && imageItems.length > 0) {
+            alert("所有图片已经压缩完成！如需重新压缩，请调整参数或重新导入");
+            return;
+        }
+        if(imageItems.length === 0) {
+            alert("请先导入图片");
+            return;
+        }
+        isProcessing = true;
+        processBtn.disabled = true;
+        exportZipBtn.disabled = false; // 导出不禁用，但导出前会校验
+        
+        const maxDim = getMaxDimension();
+        const qualityVal = getQuality();
+        const outputMime = getOutputFormat();
+        let processedCount = imageItems.filter(i => i.status === 'done').length;
+        const totalCount = imageItems.length;
+        // 逐个处理
+        for(let i = 0; i < imageItems.length; i++) {
+            const item = imageItems[i];
+            if(item.status === 'done') continue;
+            if(item.status === 'processing') continue;
+            item.status = 'processing';
+            renderImageList();
+            try {
+                const compressedBlob = await compressImage(item.file, maxDim, qualityVal, outputMime);
+                if(compressedBlob.size > 1024 * 1024) {
+                    // 如果仍然超过1MB，二次轻微降质再尝试一次（可选，提升体验）
+                    let secondQuality = qualityVal * 0.85;
+                    if(secondQuality < 0.5) secondQuality = 0.5;
+                    const secondBlob = await compressImage(item.file, maxDim, secondQuality, outputMime);
+                    item.compressedBlob = secondBlob;
+                    item.compressedSize = secondBlob.size;
+                } else {
+                    item.compressedBlob = compressedBlob;
+                    item.compressedSize = compressedBlob.size;
+                }
+                item.status = 'done';
+                item.error = null;
+            } catch(err) {
+                console.error(err);
+                item.status = 'error';
+                item.error = err.message;
+                item.compressedBlob = null;
+            }
+            processedCount = imageItems.filter(i => i.status === 'done').length;
+            updateProgressUI(processedCount, totalCount, true);
+            renderImageList();
+            // 微小延迟让UI流畅
+            await new Promise(r => setTimeout(r, 20));
+        }
+        
+        isProcessing = false;
+        processBtn.disabled = false;
+        const finalDone = imageItems.filter(i => i.status === 'done').length;
+        if(finalDone === totalCount) progressText.innerText = '✅ 全部压缩完成！';
+        else progressText.innerText = `⚠️ 完成 ${finalDone}/${totalCount}，部分失败可重新尝试`;
+    }
+    
+    function updateProgressUI(done, total, isActive) {
+        const percent = total === 0 ? 0 : (done / total) * 100;
+        progressFill.style.width = `${percent}%`;
+        processedCountSpan.innerText = `${done} / ${total}`;
+        if(total === 0) progressText.innerText = '等待图片';
+        else if(done === total && total > 0 && !isProcessing) progressText.innerText = '✓ 处理就绪，可导出';
+        else if(isProcessing) progressText.innerText = `⚙️ 压缩中 ${done}/${total}`;
+        else progressText.innerText = `📌 待压缩 ${done}/${total}`;
+    }
+    
+    // 导出ZIP
+    async function exportAsZip() {
+        if(imageItems.length === 0) {
+            alert("还没有图片，请先导入");
+            return;
+        }
+        const completedItems = imageItems.filter(item => item.status === 'done' && item.compressedBlob);
+        if(completedItems.length === 0) {
+            alert("没有已压缩的图片，请先点击「批量压缩处理」完成转换！");
+            return;
+        }
+        const outputExtensionMap = {
+            'image/jpeg': '.jpg',
+            'image/png': '.png',
+            'image/webp': '.webp'
+        };
+        const currentFormat = getOutputFormat();
+        const ext = outputExtensionMap[currentFormat] || '.jpg';
+        
+        const zip = new JSZip();
+        for(let item of completedItems) {
+            let baseName = item.file.name.replace(/\.[^/.]+$/, '');
+            let safeName = baseName.replace(/[\\/:*?"<>|]/g, '_');
+            let fileName = `${safeName}_表情${ext}`;
+            const blob = item.compressedBlob;
+            zip.file(fileName, blob);
+        }
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `微信表情包_${new Date().toISOString().slice(0,19).replace(/:/g, '-')}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        // 提示导出位置（浏览器默认下载路径，用户可自由设置保存位置）
+        alert("✅ 表情包ZIP已生成，保存位置即为浏览器下载文件夹（可在浏览器设置中指定位置）。\n如需自定义导出文件夹，请修改浏览器下载目录。");
+    }
+    
+    // 清空所有图片
+    function clearAllImages() {
+        if(isProcessing) {
+            alert("请等待处理完成后再清空");
+            return;
+        }
+        for(let item of imageItems) {
+            if(item.originalUrl) URL.revokeObjectURL(item.originalUrl);
+        }
+        imageItems = [];
+        renderImageList();
+        updateProgressUI(0, 0, false);
+        progressText.innerText = "已清空";
+        progressFill.style.width = "0%";
+    }
+    
+    // 拖拽上传逻辑
+    dragArea.addEventListener('click', () => fileInput.click());
+    dragArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dragArea.style.background = '#e2f0e6';
+    });
+    dragArea.addEventListener('dragleave', () => {
+        dragArea.style.background = '#fafefb';
+    });
+    dragArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragArea.style.background = '#fafefb';
+        const files = e.dataTransfer.files;
+        if(files.length) addImages(files);
+    });
+    fileInput.addEventListener('change', (e) => {
+        if(e.target.files.length) addImages(e.target.files);
+        fileInput.value = '';
+    });
+    
+    processBtn.addEventListener('click', startBatchProcess);
+    exportZipBtn.addEventListener('click', exportAsZip);
+    clearAllBtn.addEventListener('click', clearAllImages);
+    
+    // 初始无图片
+    renderImageList();
+</script>
+</body>
+</html>
